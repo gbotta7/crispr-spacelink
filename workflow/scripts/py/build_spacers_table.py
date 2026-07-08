@@ -5,12 +5,12 @@ from pathlib import Path
 
 def parse_spacer_file(path: Path):
     """
-    Yield spacer sequences from a plain text file, one spacer per line.
+    Yield spacer sequences from a FASTA file, skipping header lines.
     """
     with open(path) as fh:
         for line in fh:
             line = line.strip()
-            if not line or line.startswith("#"):
+            if not line or line.startswith(">"):
                 continue
             yield line
 
@@ -21,13 +21,13 @@ def get_sample_name(spacer_path: Path) -> str:
     'GCF_000005845.2_spacers.txt' -> 'GCF_000005845.2'
     """
     name = spacer_path.name
-    suffix = "_spacers.txt"
+    suffix = "_spacers.fa"
     if name.endswith(suffix):
         name = name[: -len(suffix)]
     return name
 
 
-def build_spacer_table(spacer_files, genome_db_path: str, spacer_db_path: str) -> None:
+def build_spacer_table(spacer_files, spacer_db_path: str) -> None:
     conn = sqlite3.connect(spacer_db_path)
     cur = conn.cursor()
 
@@ -35,12 +35,12 @@ def build_spacer_table(spacer_files, genome_db_path: str, spacer_db_path: str) -
         CREATE TABLE IF NOT EXISTS spacer_table (
             spacer_id       INTEGER PRIMARY KEY AUTOINCREMENT,
             spacer_sequence TEXT NOT NULL,
-            source_fname    TEXT NOT NULL
+            fname_src    TEXT NOT NULL
         )
     """)
 
     cur.execute("PRAGMA journal_mode = WAL")
-    cur.execute("PRAGMA synchronous = OFF")
+    cur.execute("PRAGMA synchronous = NORMAL")
 
     rows = []
     for spacer_file in spacer_files:
@@ -55,24 +55,23 @@ def build_spacer_table(spacer_files, genome_db_path: str, spacer_db_path: str) -
 
     cur.executemany(
         """
-        INSERT INTO spacer_table (spacer_id, spacer_sequence, source_fname)
+        INSERT INTO spacer_table (spacer_id, spacer_sequence, fname_src)
         VALUES (?, ?, ?)
         """,
         rows,
     )
 
     # Useful for deduplication / lookup by sequence later
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_spacer_sequence ON spacer_table (spacer_sequence)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_spacer_sequence ON spacer_table (spacer_sequence, fname_src)")
 
     conn.commit()
     conn.close()
 
 
 spacer_files = snakemake.input["spacers"]
-genome_db_path = snakemake.input["genome_db"]
 spacers_db_path = snakemake.output["spacers_db"]
 log = snakemake.log[0]
 
 with open(log, "w") as log_f:
     sys.stderr = log_f
-    build_spacer_table(spacer_files, genome_db_path, spacers_db_path)
+    build_spacer_table(spacer_files, spacers_db_path)

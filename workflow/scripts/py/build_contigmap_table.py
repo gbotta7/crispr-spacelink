@@ -36,39 +36,45 @@ def extract_chromosome_hits(fa_files) -> dict:
     return chrom_dict
 
 
-def build_chrom_map_db(fa_files, genome_db_path: str, chrom_map_db_path: str) -> None:
+def build_chrom_map_db(fa_files, chrom_map_db_path: str) -> None:
     chrom_dict = extract_chromosome_hits(fa_files)
 
-    # Build genome_table
-    genome_conn = sqlite3.connect(genome_db_path)
-    genome_conn.execute("PRAGMA foreign_keys = ON")
-    gcur = genome_conn.cursor()
+    # # Build genome_table
+    # genome_conn = sqlite3.connect(genome_db_path)
+    # gcur = genome_conn.cursor()
 
-    gcur.execute("""
-        CREATE TABLE IF NOT EXISTS genome_table (
-            fname TEXT PRIMARY KEY
-        )
-    """)
-    unique_fnames = set(chrom_dict.values())
-    gcur.executemany(
-        "INSERT OR IGNORE INTO genome_table (fname) VALUES (?)",
-        [(f,) for f in unique_fnames],
-    )
-    genome_conn.commit()
-    genome_conn.close()
+    # gcur.execute("""
+    #     CREATE TABLE IF NOT EXISTS genome_table (
+    #         fname TEXT PRIMARY KEY
+    #     )
+    # """)
+    # unique_fnames = set(chrom_dict.values())
+
+    # gcur.execute("PRAGMA journal_mode = WAL")
+    # gcur.execute("PRAGMA synchronous = NORMAL")
+    
+    # gcur.executemany(
+    #     "INSERT OR IGNORE INTO genome_table (fname) VALUES (?)",
+    #     [(f,) for f in unique_fnames],
+    # )
+    # genome_conn.commit()
+    # genome_conn.close()
 
     # Build chrom_map_table
     chrom_conn = sqlite3.connect(chrom_map_db_path)
-    chrom_conn.execute("PRAGMA foreign_keys = ON")
-    ccur = chrom_conn.cursor()
+    cur = chrom_conn.cursor()
 
-    ccur.execute("""
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS chrom_map_table (
             chrom_name TEXT PRIMARY KEY,
             fname TEXT NOT NULL
         )
     """)
-    ccur.executemany(
+
+    cur.execute("PRAGMA journal_mode = WAL")
+    cur.execute("PRAGMA synchronous = NORMAL")
+
+    cur.executemany(
         "INSERT INTO chrom_map_table (chrom_name, fname) VALUES (?, ?)",
         chrom_dict.items(),
     )
@@ -76,11 +82,11 @@ def build_chrom_map_db(fa_files, genome_db_path: str, chrom_map_db_path: str) ->
     chrom_conn.close()
 
 fa_files = snakemake.input["genome_fa"]
-genome_db_path = snakemake.output["genome_db"]
+# genome_db_path = snakemake.output["genome_db"]
 chrommap_db_path = snakemake.output["chrommap_db"]
 log = snakemake.log[0]
 
 with open(log, 'w') as log_f:
     sys.stderr = log_f
 
-    build_chrom_map_db(fa_files, genome_db_path, chrommap_db_path)
+    build_chrom_map_db(fa_files, chrommap_db_path)

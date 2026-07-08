@@ -28,6 +28,7 @@ with open(log, 'w') as log_f:
         )
         with open(spacers_file, 'w') as out:
                 for s in spacers:
+                    out.write('>' + s + '\n')
                     out.write(s + '\n')
 
         # parse arrays' coordinates

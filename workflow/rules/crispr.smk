@@ -70,7 +70,7 @@ with open(config["sample_list"]) as f:
 #         genome_fa = os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/{sample}_genomic.fna.gz")
 #     output:
 #         arrays = os.path.join(WORKDIR, "results/spacers/{sample}_arrays.bed"),
-#         spacers = os.path.join(WORKDIR, "results/spacers/{sample}_spacers.txt"),
+#         spacers = os.path.join(WORKDIR, "results/spacers/{sample}_spacers.fa"),
 #         mask_genome_fa = os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/{sample}_genomic_masked.fna.gz")
 #     log:
 #         "logs/pilercr_process_report/{sample}.log"
@@ -108,7 +108,7 @@ with open(config["sample_list"]) as f:
 # rule ropebwt3_search:
 #     input:
 #         bwt_fmd = os.path.join(WORKDIR, "results/idx/panbac.fmd"),
-#         spacers = os.path.join(WORKDIR, "results/spacers/{sample}_spacers.txt")
+#         spacers = os.path.join(WORKDIR, "results/spacers/{sample}_spacers.fa")
 #     output:
 #         interactions = os.path.join(WORKDIR, "results/interactions/{sample}_spacers_hits.paf")
 #     log:
@@ -120,7 +120,7 @@ with open(config["sample_list"]) as f:
 #     shell:
 #         """
 #         if [ -s {input.spacers} ]; then
-#             ropebwt3 sw -e -N100 -p100 -L -b -t{threads} -m0 -y1 \
+#             ropebwt3 sw -e -N100 -p100 -b -t{threads} -m0 -y1 \
 #                 {input.bwt_fmd} {input.spacers} \
 #                 > {output.interactions} 2>> {log}
 #         else
@@ -129,25 +129,33 @@ with open(config["sample_list"]) as f:
 #         fi
 #         """
 
-# rule build_contigmap_table:
-#     input:
-#         genome_fa = expand(
-#             os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/{sample}_genomic_masked.fna.gz"),
-#             sample=sample_list)
-#     output:
-#         genome_db = os.path.join(WORKDIR, "results/db/genome_table.db"),
-#         chrommap_db = os.path.join(WORKDIR, "results/db/contigmap_table.db")
-#     log:
-#         "logs/db/chrommap_table.log"
-#     script:
-#         "../scripts/py/build_contigmap_table.py"
+rule build_contigmap_table:
+    input:
+        genome_fa = expand(
+            os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/{sample}_genomic_masked.fna.gz"),
+            sample=sample_list)
+    output:
+        chrommap_db = os.path.join(WORKDIR, "results/db/contigmap_table.db")
+    log:
+        "logs/db/chrommap_table.log"
+    script:
+        "../scripts/py/build_contigmap_table.py"
+
+rule build_taxon_table:
+    input:
+        sample_file = config["sample_list"]
+    output:
+        taxon_db = os.path.join(WORKDIR, "results/db/taxon_table.db")
+    log:
+        "logs/db/taxon_table.log"
+    script:
+        "../scripts/py/build_taxon_table.py"
 
 rule build_gff_table:
     input:
         anno_gff = expand(
             os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/genomic.gff.gz"),
-            sample=sample_list),
-        genome_db = os.path.join(WORKDIR, "results/db/genome_table.db")
+            sample=sample_list)
     output:
         gff_db = os.path.join(WORKDIR, "results/db/gff_table.db")
     log:
@@ -158,15 +166,30 @@ rule build_gff_table:
 rule build_spacer_table:
     input:
         spacers = expand(
-            os.path.join(WORKDIR, "results/spacers/{sample}_spacers.txt"),
+            os.path.join(WORKDIR, "results/spacers/{sample}_spacers.fa"),
             sample=sample_list),
-        genome_db = os.path.join(WORKDIR, "results/db/genome_table.db")
     output:
         spacers_db = os.path.join(WORKDIR, "results/db/spacers_table.db")
     log:
         "logs/db/spacers_table.log"
     script:
         "../scripts/py/build_spacers_table.py"
+
+rule build_graph_table:
+    input:
+        interactions = expand(
+            os.path.join(WORKDIR, "results/interactions/{sample}_spacers_hits.paf"),
+            sample=sample_list),
+        spacers_db = os.path.join(WORKDIR, "results/db/spacers_table.db"),
+        chrommap_db = os.path.join(WORKDIR, "results/db/contigmap_table.db")
+    output:
+        graph_db = os.path.join(WORKDIR, "results/db/panbacgraph_table.db")
+    log:
+        "logs/db/panbacgraph_table.log"
+    conda:
+        "../envs/py/networkx.yaml"
+    script:
+        "../scripts/py/build_graph_table.py"
 
 
 # rule download_viral_db:
@@ -186,24 +209,39 @@ rule build_spacer_table:
 #         """
 
 
-rule ropebwt3_build_viral_idx:
+# rule ropebwt3_build_viral_idx:
+#     input:
+#         viral_fa = os.path.join(WORKDIR, "data/viral_db/Cus_VR/IMG_VR_2022-12-19_7.1/IMGVR_all_nucleotides-high_confidence.fna.gz")
+#     output:
+#         bwt_fmr = os.path.join(WORKDIR, "results/idx/panvir.fmr"),
+#         bwt_fmd = os.path.join(WORKDIR, "results/idx/panvir.fmd"),
+#         bwt_ssa = os.path.join(WORKDIR, "results/idx/panvir.fmd.ssa"),
+#         bwt_len = os.path.join(WORKDIR, "results/idx/panvir.fmd.len.gz")
+#     log:
+#         "logs/ropebwt3_viral_idx.log"
+#     threads:
+#         24
+#     conda:
+#         "../envs/standalone/ropebwt3.yaml"
+#     shell:
+#         """
+#         zcat {input.viral_fa} | ropebwt3 build -t{threads} -bo {output.bwt_fmr} - 2> {log};
+#         ropebwt3 build -i {output.bwt_fmr} -do {output.bwt_fmd} 2>> {log};
+#         ropebwt3 ssa -o {output.bwt_ssa} -s8 -t{threads} {output.bwt_fmd} 2>> {log};
+#         zcat {input.viral_fa} | seqtk comp | cut -f1,2 | gzip > {output.bwt_len} 2>> {log}
+#         """
+
+rule build_blast_viral_idx:
     input:
         viral_fa = os.path.join(WORKDIR, "data/viral_db/Cus_VR/IMG_VR_2022-12-19_7.1/IMGVR_all_nucleotides-high_confidence.fna.gz")
     output:
-        bwt_fmr = os.path.join(WORKDIR, "results/idx/panvir.fmr"),
-        bwt_fmd = os.path.join(WORKDIR, "results/idx/panvir.fmd"),
-        bwt_ssa = os.path.join(WORKDIR, "results/idx/panvir.fmd.ssa"),
-        bwt_len = os.path.join(WORKDIR, "results/idx/panvir.fmd.len.gz")
+        blast_db = os.path.join(WORKDIR, "results/idx/panvir_blastdb")
     log:
-        "logs/ropebwt3_viral_idx.log"
-    threads:
-        24
+        "logs/blast_viral_idx.log"
     conda:
-        "../envs/standalone/ropebwt3.yaml"
+        "../envs/standalone/blast.yaml"
     shell:
         """
-        zcat {input.viral_fa} | ropebwt3 build -t{threads} -bo {output.bwt_fmr} - 2> {log};
-        ropebwt3 build -i {output.bwt_fmr} -do {output.bwt_fmd} 2>> {log};
-        ropebwt3 ssa -o {output.bwt_ssa} -s8 -t{threads} {output.bwt_fmd} 2>> {log};
-        zcat {input.viral_fa} | seqtk comp | cut -f1,2 | gzip > {output.bwt_len} 2>> {log}
+        mkdir -p {output.blast_db};
+        gunzip -c {input.viral_fa} | makeblastdb -in - -dbtype nucl -out {output.blast_db}/panvir -parse_seqids -title "viral_db" 2> {log}
         """
