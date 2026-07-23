@@ -1,0 +1,7 @@
+name: networkx
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - networkx
+  - pandas

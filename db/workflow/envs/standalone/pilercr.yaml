@@ -1,0 +1,6 @@
+name: pilercr
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - piler-cr=1.06

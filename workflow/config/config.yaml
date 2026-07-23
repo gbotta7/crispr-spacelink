@@ -1,7 +1,0 @@
-snakemake_min_version: "7.30.1"
-mambaforge_version: "24.7.1-0"
-
-# To get sample names from taxon_ids:
-# datasets summary genome taxon 2 --assembly-level complete --annotated --as-json-lines | dataformat tsv genome --fields accession,organism-tax-id,organism-name | tail -n +2 > /hlilab/gianfranco/panbacgraph/workflow/config/sample_list.txt
-sample_list: "/hlilab/gianfranco/panbacgraph/workflow/config/sample_list.txt"
-# taxon_ids: [562, 1351, 1352, 28901]

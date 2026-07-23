@@ -1,0 +1,490 @@
+/* ==========================================================================
+   Design tokens
+   Subject: a CRISPR-spacer / pan-genome network explorer.
+   ========================================================================== */
+:root {
+  /* Color */
+  --bg: #ffffff;            /* page background */
+  --surface: #f4f6f6;       /* inputs, buttons, table headers — enough to distinguish controls without boxing content */
+  --surface-hover: #eaeeee;
+  --line: #dde3e4;          /* hairlines / borders */
+  --text: #16211f;          /* primary text */
+  --text-muted: #667077;    /* secondary text */
+  --accent-teal: #2f8f83;
+  --accent-amber: #b8792f;
+  --accent-violet: #7d5fd6;
+  --accent-coral: #c9553f;
+  --focus-ring: #2f8f83;
+
+  /* Type */
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, monospace;
+
+  /* Layout */
+  --radius: 6px;
+  --gap: 24px;
+  --dot-size: 22px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--accent-teal);
+}
+
+/* ==========================================================================
+   Shell
+   ========================================================================== */
+.app-shell {
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0px 24px 80px;
+}
+
+.app-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  margin-bottom: 40px;
+  margin-left: -24px;
+  margin-right: -24px;
+}
+
+.app-logo {
+  height: 100%;
+  width: auto;
+}
+
+.app-status {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-teal);
+}
+.status-dot.dot-error {
+  background: var(--accent-coral);
+}
+.status-dot.dot-pending {
+  background: var(--accent-amber);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* ==========================================================================
+   Sections. A small mono eyebrow label plus vertical spacing is the 
+   only separation between sections on an otherwise continuous page.
+   ========================================================================== */
+.panel {
+  margin-bottom: 56px;
+}
+
+.panel-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 40px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text);
+  margin-bottom: 14px;
+}
+
+.panel-caption-status-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: -6px 0 16px;
+  flex-wrap: wrap;
+}
+
+.panel-caption {
+  color: var(--text-muted);
+  font-size: 20px;
+  margin: -6px 0 16px;
+}
+
+.panel-row {
+  display: grid;
+  grid-template-columns: 3fr 1fr;
+  gap: var(--gap);
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .panel-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.warning-banner {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-amber);
+  background: rgba(184, 121, 47, 0.08);
+  border: 1px solid rgba(184, 121, 47, 0.3);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.error-banner {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-coral);
+  background: rgba(201, 85, 63, 0.08);
+  border: 1px solid rgba(201, 85, 63, 0.3);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.success-banner {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-teal);
+  background: rgba(47, 143, 131, 0.08);
+  border: 1px solid rgba(47, 143, 131, 0.3);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+/* ==========================================================================
+   Stat strip
+   ========================================================================== */
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+  margin-top: 18px;
+}
+@media (max-width: 760px) {
+  .stat-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.stat {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.stat-value {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  color: var(--text);
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 2px;
+}
+
+/* ==========================================================================
+   Network graph — light dot-grid canvas
+   ========================================================================== */
+.network-canvas-wrap {
+  position: relative;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background-color: var(--surface);
+  background-image: radial-gradient(circle, rgba(47, 143, 131, 0.22) 1px, transparent 1px);
+  background-size: var(--dot-size) var(--dot-size);
+  border: 1px solid var(--line);
+}
+
+.network-canvas-wrap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The group that carries the pan/zoom transform (see NetworkGraph.jsx's
+   gRef, written to directly on every wheel/drag frame, bypassing React).
+   Without this hint, a large graph (hundreds/thousands of nodes+edges)
+   can get fully repainted by the browser on every single frame of a
+   pan/zoom gesture -- will-change promotes it to its own compositor
+   layer, so the browser rasterizes it once and then just moves/scales
+   that cached layer on the GPU, independent of how many elements are
+   inside. This is what actually makes panning/zooming a big graph feel
+   smooth. */
+.graph-viewport {
+  will-change: transform;
+}
+
+/* ==========================================================================
+   Plot loading spinner — sits in the top-right corner of a plot's own
+   wrapper while it is being recomputed.
+   ========================================================================== */
+.plot-wrap {
+  position: relative;
+}
+
+.plot-spinner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+.plot-spinner-ring {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid rgba(47, 143, 131, 0.25);
+  border-top-color: var(--accent-teal);
+  animation: plot-spin 0.7s linear infinite;
+}
+
+@keyframes plot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.node-tooltip {
+  position: absolute;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--text);
+  color: #ffffff;
+  border-radius: 4px;
+  padding: 6px 10px;
+  white-space: nowrap;
+  transform: translate(-50%, -130%);
+  z-index: 5;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.empty-note {
+  color: var(--text-muted);
+  font-size: 13px;
+  padding: 40px 0;
+  text-align: center;
+}
+
+/* ==========================================================================
+   Bar charts (hand-drawn SVG, no charting library)
+   ========================================================================== */
+.bar-chart {
+  width: 100%;
+  display: block;
+}
+
+.bar-chart-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+  padding: 20px 0;
+}
+
+/* ==========================================================================
+   Query console
+   ========================================================================== */
+.console {
+  position: relative;
+}
+
+.console-textarea {
+  width: 100%;
+  min-height: 130px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent-teal);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 14px 14px 14px 18px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.console-hint {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+.console-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  padding: 9px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.btn:hover {
+  border-color: var(--accent-teal);
+  color: var(--accent-teal);
+  background: var(--surface-hover);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent-teal);
+  border-color: var(--accent-teal);
+  color: #ffffff;
+  font-weight: 500;
+}
+.btn-primary:hover {
+  color: #ffffff;
+  background: #267c72;
+  border-color: #267c72;
+}
+
+.btn-danger:hover {
+  border-color: var(--accent-coral);
+  color: var(--accent-coral);
+}
+
+.result-table-wrap {
+  margin-top: 18px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.result-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.result-table th {
+  position: sticky;
+  top: 0;
+  text-align: left;
+  background: var(--surface);
+  color: var(--accent-teal);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.result-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.result-table tr:hover td {
+  color: var(--text);
+}
+
+.result-meta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}

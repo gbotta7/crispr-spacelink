@@ -1,18 +1,16 @@
 # Ignore data, results, logs and test directories
-data/
-results/
-logs/
-plots/
+db/data/
+db/results/
+db/logs/
+db/plots/
 
 # Ignore workflow logs
-workflow/logs/
-workflow/logs/**
+db/workflow/logs/
+db/workflow/logs/**
 
 # Ignore hidden files/directories inside workflow
-workflow/**/.*
-workflow/**/.*/**
-# Ignore files starting with "snakemake_"
-workflow/**/snakemake_*
+db/workflow/**/.*
+db/workflow/**/.*/**
 
 # Ignore nohup output files
 nohup.out
