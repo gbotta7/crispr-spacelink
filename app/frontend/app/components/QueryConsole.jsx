@@ -1,16 +1,30 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../lib/api.js";
+import { useSession } from "./SessionProvider.jsx";
 
-const DEFAULT_QUERY = "SELECT * FROM taxon_table LIMIT 100;";
-
-export default function QueryConsole({ onResultChange, onQueryStart }) {
-  const [sql, setSql] = useState(DEFAULT_QUERY);
-  const [result, setResult] = useState(null);
-  const [status, setStatus] = useState(null); // { kind: 'success'|'error', message }
+export default function QueryConsole({ onResultChange, onQueryStart, resetToken = 0 }) {
+  // The text, result table and status message live in the session
+  // provider, not here, so they survive navigating to /genome and back:
+  // the server keeps the filter this result produced, and the console
+  // should still show what produced it.
+  const {
+    queryUi: { sql, setSql, result, setResult, status, setStatus },
+  } = useSession();
   const [running, setRunning] = useState(false);
   const textareaRef = useRef(null);
+
+  // The parent bumps resetToken when something else (the taxon selector)
+  // takes over filtering. The server has already dropped this console's
+  // result at that point; drop the stale table and message to match.
+  const lastResetToken = useRef(resetToken);
+  useEffect(() => {
+    if (lastResetToken.current === resetToken) return;
+    lastResetToken.current = resetToken;
+    setResult(null);
+    setStatus(null);
+  }, [resetToken]);
 
   const run = async () => {
     setRunning(true);
@@ -61,8 +75,7 @@ export default function QueryConsole({ onResultChange, onQueryStart }) {
         onKeyDown={handleKeyDown}
         spellCheck={false}
       />
-      <p className="console-hint">Cmd/Ctrl+Enter to run · only SELECT / WITH ... SELECT queries are allowed</p>
-
+      
       <div className="console-actions">
         <button className="btn btn-primary" onClick={run} disabled={running}>
           {running ? "Running…" : "Run query"}

@@ -1,0 +1,17 @@
+name: panbac_pipeline
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - snakemake=9.23.0
+  - genomad=1.13.0
+  - piler-cr=1.06
+  - cctk=1.0.3
+  - skani=0.4.0
+  - ropebwt3=3.10
+  - seqkit=2.14.0
+  - fastani=1.34
+  - python=3.11
+  - biopython
+  - networkx
+  - pandas

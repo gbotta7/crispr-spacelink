@@ -9,6 +9,7 @@ export default function StatsBar({ stats }) {
   const ratio = stats.internal_external_weight_ratio;
   const rSpecies = stats.species_assortativity;
   const rOrg = stats.genus_assortativity;
+  const rPhylum = stats.phylum_assortativity;
 
   return (
     <div className="stat-strip">
@@ -31,6 +32,10 @@ export default function StatsBar({ stats }) {
       <div className="stat">
         <div className="stat-value">{rOrg !== null && rOrg !== undefined ? rOrg.toFixed(3) : "n/a"}</div>
         <div className="stat-label">Genus assortativity</div>
+      </div>
+      <div className="stat">
+        <div className="stat-value">{rPhylum !== null && rPhylum !== undefined ? rPhylum.toFixed(3) : "n/a"}</div>
+        <div className="stat-label">Phylum assortativity</div>
       </div>
     </div>
   );

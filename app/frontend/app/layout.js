@@ -1,9 +1,10 @@
 import "./globals.css";
+import AppShell from "./components/AppShell.jsx";
 
 export const metadata = {
   title: "Panbacgraph explorer",
   description:
-    "Database of CRISPR-spacers interactions across all the bacteria",
+    "Database of CRISPR-spacer interactions among bacteria",
 };
 
 export default function RootLayout({ children }) {
@@ -17,7 +18,9 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <AppShell>{children}</AppShell>
+      </body>
     </html>
   );
 }

@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
-from ..db import ensure_main_attached, run_query
+from ..config import QUERY_RATE_LIMIT
+from ..db import database_ready, run_query
 from ..deps import get_session
+from ..limiter import limiter
 from ..response_builders import df_to_records
 from ..session_manager import Session
 
@@ -15,13 +17,12 @@ class QueryRequest(BaseModel):
 
 
 @router.post("")
-def post_query(body: QueryRequest, session: Session = Depends(get_session)):
-    """Runs a SELECT/WITH query over the main dataset and stores
-    the result on the session. Deliberately NOT restored on a page 
-    reload (see /session/init).
+@limiter.limit(QUERY_RATE_LIMIT)  # per user (browser session); `request` must be a parameter for this to work
+def post_query(request: Request, body: QueryRequest, session: Session = Depends(get_session)):
+    """Runs a SELECT/WITH query over the main dataset and stores the result on the session. Deliberately NOT restored on a page reload (see /session/init).
     """
-    if not ensure_main_attached(session):
-        raise HTTPException(status_code=503, detail="Could not connect to the shared dataset. Check server logs.")
+    if not database_ready():
+        raise HTTPException(status_code=503, detail="Could not connect to the database. Check server logs.")
     try:
         df = run_query(session, body.sql)
     except ValueError as e:
@@ -31,6 +32,8 @@ def post_query(body: QueryRequest, session: Session = Depends(get_session)):
 
     with session.lock:
         session.last_query_result = df
+        # A query and a taxon selection are alternatives: the query replaces whatever was picked in the taxon selector.
+        session.taxon_selection = ((), (), ())
 
     return {
         "columns": list(df.columns),

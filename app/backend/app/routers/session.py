@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from ..db import ensure_main_attached
+from ..db import database_ready
 from ..deps import get_session
 from ..session_manager import Session
 
@@ -9,14 +9,8 @@ router = APIRouter(prefix="/api/session", tags=["session"])
 
 @router.get("/init")
 def init_session(session: Session = Depends(get_session)):
-    """ATTACHes the shared main database to this browser's session (a
-    no-op if already attached). The frontend calls this once on load,
-    before requesting /network, /charts, or running a query.
-
-    Also resets any in-progress query result, so a page reload always
-    starts the network/charts/query-console back at the
-    default, unfiltered view."""
-    ok = ensure_main_attached(session)
+    """Checks that the shared main database can be opened (a no-op once it has been). The frontend calls this once on load, before requesting /network, /charts, or running a query."""
+    ok = database_ready()
     if not ok:
         raise HTTPException(
             status_code=503,
@@ -25,5 +19,6 @@ def init_session(session: Session = Depends(get_session)):
 
     with session.lock:
         session.last_query_result = None
+        session.taxon_selection = ((), (), ())
 
     return {"ready": True}

@@ -2,8 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const HEIGHT = 260;
+const HEIGHT = 320; // empty-state height, and the reference the bar area below is derived from (the taxa graph beside the charts takes its height from them)
 const MARGIN = { top: 10, right: 10, bottom: 120, left: 70 };
+// The bars area keeps this height whatever the labels need, so charts shown
+// side by side keep their axes level.
+const BAR_AREA = HEIGHT - MARGIN.top - MARGIN.bottom;
+const BAR_FRACTION = 0.5; // of a category's slot
+const MAX_BAR_W = 22; // px
+const LABEL_FONT = 12;
+const LABEL_CHAR_W = LABEL_FONT * 0.6; // one character of the monospace font
+const LABEL_ANGLE = 40; // degrees; labels hang down-left from just under the axis
 
 export default function BarChart({ data, xKey, yKey, color = "#5ec9bb" }) {
   const containerRef = useRef(null);
@@ -53,7 +61,7 @@ function niceNumber(range, round) {
   return niceFraction * Math.pow(10, exponent);
 }
 
-function computeNiceTicks(maxValue, tickCount) {
+export function computeNiceTicks(maxValue, tickCount) {
   const rawStep = niceNumber(maxValue / Math.max(1, tickCount - 1), true);
   // Counts are always non-negative integers, so clamp to whole numbers.
   const step = Math.max(1, rawStep);
@@ -63,30 +71,49 @@ function computeNiceTicks(maxValue, tickCount) {
 
 function BarChartSvg({ data, xKey, yKey, color, width }) {
   const innerWidth = width - MARGIN.left - MARGIN.right;
-  const innerHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
+  const innerHeight = BAR_AREA;
+
+  // Room for the rotated labels = what the longest one really occupies
+  // below the axis (a label of length L, tilted by the angle, reaches
+  // L * sin(angle) down from where it starts, 16px under the axis), plus a
+  // few px of air. Reserving a fixed 120px instead left a band of dead
+  // whitespace under the chart whenever the labels were shorter than that,
+  // which made the gap to whatever comes next look larger than elsewhere.
+  const longestLabel = Math.max(...data.map((d) => String(d[xKey]).length));
+  const labelSpace = Math.ceil(16 + Math.sin((LABEL_ANGLE * Math.PI) / 180) * longestLabel * LABEL_CHAR_W + 3);
+  // The number above each bar is written vertically (like the averages in the
+  // arrays chart), so a narrow chart doesn't have to fit a horizontal 7-digit
+  // number over every bar. Room above the bars for the longest one: the top
+  // margin grows with the number of digits instead of being a fixed 10px.
+  const longestValue = Math.max(...data.map((d) => String(d[yKey]).length));
+  const top = Math.max(MARGIN.top, Math.ceil(longestValue * LABEL_CHAR_W + 14));
+  const height = top + innerHeight + labelSpace;
   const rawMax = Math.max(1, ...data.map((d) => d[yKey]));
 
   const TICK_COUNT = 4;
   const { niceMax, step } = computeNiceTicks(rawMax, TICK_COUNT);
 
-  // Scale bars against a domain a bit taller than niceMax so the tallest bar's value label always has clear room above it.
-  const domainMax = niceMax + step * 0.3;
+  // The tallest bar may reach the top of the plot: its number stands in the margin above (see `top`).
+  const domainMax = niceMax;
   const yScale = (v) => innerHeight - (v / domainMax) * innerHeight;
 
-  const barWidth = innerWidth / data.length;
-  const barGap = Math.max(barWidth * 0.5, 14);
+  // Each category gets an equal slot and its bar sits centred in it. The bar is
+  // at most BAR_FRACTION of the slot and never wider than MAX_BAR_W, so a chart
+  // with few categories doesn't get a couple of enormous bars (it used to be half
+  // the slot, however wide: over 100px for a two-bar chart).
+  const slot = innerWidth / data.length;
 
   const tickValues = Array.from({ length: Math.round(niceMax / step) + 1 }, (_, i) => i * step);
 
   return (
     <svg
-      viewBox={`0 0 ${width} ${HEIGHT}`}
+      viewBox={`0 0 ${width} ${height}`}
       width="100%"
-      height={HEIGHT}
+      height={height}
       className="bar-chart"
       preserveAspectRatio="none"
     >
-      <g transform={`translate(${MARGIN.left} ${MARGIN.top})`}>
+      <g transform={`translate(${MARGIN.left} ${top})`}>
         {tickValues.map((tv, i) => {
           const y = yScale(tv);
           return (
@@ -101,8 +128,8 @@ function BarChartSvg({ data, xKey, yKey, color, width }) {
         {data.map((d, i) => {
           const barTop = yScale(d[yKey]);
           const barHeight = innerHeight - barTop;
-          const x = i * barWidth + barGap / 2;
-          const w = barWidth - barGap;
+          const w = Math.min(MAX_BAR_W, slot * BAR_FRACTION);
+          const x = i * slot + (slot - w) / 2;
           return (
             <g key={d[xKey]}>
               <rect
@@ -116,20 +143,20 @@ function BarChartSvg({ data, xKey, yKey, color, width }) {
               <text
                 x={x + w / 2}
                 y={innerHeight + 16}
-                fontSize={12}
+                fontSize={LABEL_FONT}
                 fill="#000000"
                 textAnchor="end"
                 fontFamily="JetBrains Mono, monospace"
-                transform={`rotate(-40 ${x + w / 2} ${innerHeight + 16})`}
+                transform={`rotate(-${LABEL_ANGLE} ${x + w / 2} ${innerHeight + 16})`}
               >
                 {d[xKey]}
               </text>
               <text
-                x={x + w / 2}
-                y={barTop - 6}
+                transform={`translate(${x + w / 2} ${barTop - 6}) rotate(-90)`}
+                dy=".35em"
                 fontSize={12}
                 fill="#000000"
-                textAnchor="middle"
+                textAnchor="start"
                 fontFamily="JetBrains Mono, monospace"
               >
                 {d[yKey]}

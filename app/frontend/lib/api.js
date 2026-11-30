@@ -38,9 +38,26 @@ export const api = {
   clearQuery: () => request("/query", { method: "DELETE" }),
   queryCsvUrl: () => `${BASE}/query/csv`,
 
-  getNetwork: () => request("/network"),
+  getNetwork: (plasmidOnly = false) =>
+    request(plasmidOnly ? "/network?plasmid_only=true" : "/network"),
   getFeatureTypeChart: () => request("/charts/feature-types"),
   getPhageChart: () => request("/charts/phage"),
+  getArrayChart: () => request("/charts/arrays"),
+  getTaxonGraph: () => request("/charts/taxon-graph"),
+  // Just what a query adds to the genus/species graph (the graph itself never changes).
+  getTaxonGraphSelected: () => request("/charts/taxon-graph/selected"),
+  getTaxa: () => request("/taxa"),
+  getSelection: () => request("/selection"),
+  setSelection: (selection) => request("/selection", { method: "PUT", body: JSON.stringify(selection) }),
+  getGenomes: () => request("/genomes"),
+  getGenomeContigs: (fname) => request(`/genomes/${encodeURIComponent(fname)}/contigs`),
+  getGenomeGini: (fname) => request(`/genomes/${encodeURIComponent(fname)}/gini`),
+  getGenomeHits: (fname, contigId) =>
+    request(`/genomes/${encodeURIComponent(fname)}/contigs/${encodeURIComponent(contigId)}/hits`),
+  getGenomeFeatures: (fname, contigId) =>
+    request(`/genomes/${encodeURIComponent(fname)}/contigs/${encodeURIComponent(contigId)}/features`),
+  getGenomeArrays: (fname, contigId) =>
+    request(`/genomes/${encodeURIComponent(fname)}/contigs/${encodeURIComponent(contigId)}/arrays`),
 };
 
 export { ApiError };

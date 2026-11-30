@@ -1,30 +1,16 @@
 from snakemake.utils import min_version
 import os
 
-WORKDIR = "/hlilab/gianfranco/panbacgraph"
-configfile: os.path.join(WORKDIR, "workflow/config/config.yaml")
-
+WORKDIR = "/hlilab/gianfranco/crispr-spacelink/db/workflow"
+configfile: os.path.join(WORKDIR, "config/config.yaml")
 min_version(config["snakemake_min_version"])
 
-container: f"docker://condaforge/mambaforge:{config['mambaforge_version']}" # to allow for reproducibility
-
 include: "rules/crispr.smk"
+include: "rules/stats.smk"
 
-with open(config["sample_list"]) as f:
-    sample_list = [l.strip().split("\t")[0] for l in f if l.strip()]
+sample_list = [l.split('\t')[0].strip() for l in open(config["sample_list_path"])]
 
 rule all:
     input:
-        os.path.join(WORKDIR, "results/db/contigmap_table.csv"),
-        os.path.join(WORKDIR, "results/db/gff_table.csv"),
-        os.path.join(WORKDIR, "results/db/spacers_table.csv"),
-        os.path.join(WORKDIR, "results/db/taxon_table.csv"),
-        os.path.join(WORKDIR, "results/db/panbacgraph_table.csv")
-        # expand(
-        #     os.path.join(WORKDIR, "results/blast/{sample}_spacers_viral_hits.sam"),
-        #     sample=sample_list
-        # )
-        # expand(
-        #     os.path.join(WORKDIR, "results/interactions/{sample}_spacers_hits.paf"),
-        #     sample=sample_list
-        # )
+        os.path.join(WORKDIR, "results/interactions/spacers2spacers_hits.paf"),
+        # os.path.join(WORKDIR, "results/viruses")

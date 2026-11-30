@@ -2,107 +2,94 @@ import csv
 from pathlib import Path
 from typing import Optional
 import gzip
+import numpy as np
 import pandas as pd
 import sys
 import networkx as nx
-import traceback
 
-KEEP_TYPES = {"gene", "pseudogene", "mobile_genetic_element", "ncRNA", "rRNA", "tRNA", "origin_of_replication"}
-BASE_BIN_SIZE = 1000
+sys.stdout = sys.stderr = open(snakemake.log[0], "w")
 
-def compute_max_level(seq_length: int, base_bin: int = BASE_BIN_SIZE) -> int:
+BASE_BIN_SIZE = 10000
+
+def load_contig_length(contigmap_csv_path: str) -> dict[str, str]:
+    df = pd.read_csv(contigmap_csv_path)
+    return dict(zip(df["contig_name"], df["contig_length"]))
+
+def load_contig_id(contigmap_csv_path: str) -> dict[str, str]:
+    df = pd.read_csv(contigmap_csv_path)
+    return dict(zip(df["contig_name"], df["contig_id"]))
+
+def load_spacer_map(spacers_csv_path: str) -> dict[str, int]:
     """
-    Find the smallest level L such that base_bin * 2^L >= seq_length that covers the entire sequence in a single bin.
+    Load spacer CSV into a {spacer_sequence: spacer_id} dict
     """
-    max_level = 0
-    while base_bin * (2 ** max_level) < seq_length:
-        max_level += 1
-    return max_level
+    df = pd.read_csv(spacers_csv_path)
+    return dict(zip(df["spacer_seq"], df["spacer_id"]))
 
-def get_bin_id(start: int, end: int, seq_length: int, base_bin: int = BASE_BIN_SIZE) -> int:
+def load_gff_map(gff_csv_path: str) -> dict:
+    df = pd.read_csv(
+        gff_csv_path,
+        usecols=["contig_id", "bin_id", "start_pos", "end_pos"],
+        dtype={"contig_id": "int32", "bin_id": "int32", "start_pos": "int32", "end_pos": "int32"},
+    ).sort_values(["contig_id", "start_pos"])
+
+    index = {}
+    for cid, g in df.groupby("contig_id", sort=False):
+        index[cid] = (
+            g["start_pos"].to_numpy(),
+            g["end_pos"].to_numpy(),
+            g["bin_id"].to_numpy(),
+        )
+    return index
+
+def best_bin_id(index: dict, contig_id, start: int, end: int) -> Optional[int]:
     """
-    Assign a hierarchical bin_id to a (start, end) feature (1-based, inclusive),
-    given the length of the sequence it lives on.
+    bin_id of the feature with the largest overlap with the 1-based inclusive
+    [start, end] on contig_id. None if no feature overlaps.
     """
-    s = start - 1
-    e = end
+    entries = index.get(contig_id)
+    if entries is None:
+        return None
+    starts, ends, bin_ids = entries
 
-    max_level = compute_max_level(seq_length, base_bin)
+    n = int(np.searchsorted(starts, end, side="right"))  # features starting <= end
+    if n == 0:
+        return None
 
-    for level in range(max_level, -1, -1):
-        bin_size = base_bin * (2 ** (max_level - level))
-        start_bin = s // bin_size
-        end_bin = (e - 1) // bin_size
-        if start_bin == end_bin:
-            offset = (2 ** level) - 1
-            return offset + start_bin
+    overlap = np.minimum(ends[:n], end) - np.maximum(starts[:n], start) + 1
+    j = int(np.argmax(overlap))
+    if overlap[j] <= 0:
+        return None
+    return int(bin_ids[j])
 
-    return 0  # unreachable safety fallback (root always matches)
+# def compute_max_level(seq_length: int, base_bin: int = BASE_BIN_SIZE) -> int:
+#     """
+#     Find the smallest level L such that base_bin * 2^L >= seq_length that covers the entire sequence in a single bin.
+#     """
+#     max_level = 0
+#     while base_bin * (2 ** max_level) < seq_length:
+#         max_level += 1
+#     return max_level
 
-def parse_attrs(attrs: str) -> dict:
-    """Parse a GFF3 attributes column into a dict of key -> value."""
-    parsed = {}
-    for tag_val in attrs.split(";"):
-        if "=" in tag_val:
-            key, _, val = tag_val.partition("=")
-            parsed[key] = val
-    return parsed
+# def get_bin_id(start: int, end: int, seq_length: int, base_bin: int = BASE_BIN_SIZE) -> int:
+#     """
+#     Assign a hierarchical bin_id to a (start, end) feature (1-based, inclusive),
+#     given the length of the sequence it lives on.
+#     """
+#     s = start - 1
+#     e = end
 
-def parse_gff3(path: Path) -> tuple[list[dict], dict[str, int]]:
-    """Yield records from a GFF3 file as dicts."""
-    opener = gzip.open(path, "rt") if path.suffix == ".gz" else open(path)
-    records = []
-    seq_lengths = {} # to build a binning tree with the right depth
-    i = 0
-    with opener as fh:
-        product = None
-        for line in fh:
-            line = line.rstrip("\n")
-            if not line or line.startswith("#"):
-                continue
-            cols = line.split("\t")
-            if len(cols) < 9:
-                continue
-            seqid, source, ftype, start, end, score, strand, phase, attrs = cols
-            attr_dict = parse_attrs(attrs)
+#     max_level = compute_max_level(seq_length, base_bin)
 
-            product = attr_dict.get("product") or attr_dict.get("Note")
-            start_i, end_i = int(start), int(end)
+#     for level in range(max_level, -1, -1):
+#         bin_size = base_bin * (2 ** (max_level - level))
+#         start_bin = s // bin_size
+#         end_bin = (e - 1) // bin_size
+#         if start_bin == end_bin:
+#             offset = (2 ** level) - 1
+#             return offset + start_bin
 
-            if (
-                ftype == "CDS"
-                and i > 0
-                and seqid == records[i - 1]["seqid"]
-                and start_i >= records[i - 1]["start"]
-                and end_i <= records[i - 1]["end"]
-                and strand == records[i - 1]["strand"]
-            ):
-                records[i - 1]["product"] = product
-                is_phage_hit = product is not None and (
-                    "phage" in product.lower() or "capsid" in product.lower()
-                )
-                if is_phage_hit:
-                    records[i - 1]["is_phage"] = 1
-            
-            if ftype not in KEEP_TYPES:
-                continue
-
-            
-            seq_lengths[seqid] = max(seq_lengths.get(seqid, 0), end_i)
-
-            i += 1 # Save the index of the last appended record
-            records.append({
-                "seqid": seqid,
-                "type": ftype,
-                "start": start_i,
-                "end": end_i,
-                "strand": strand,
-                "gene": attr_dict.get("gene"),
-                "product": product,
-                "is_phage": int(product is not None and ("phage" in product.lower() or "capsid" in product.lower())),
-                "file": str(path.parent.name),
-            })
-    return records, seq_lengths
+#     return 0  # unreachable safety fallback (root always matches)
 
 def parse_ap_tag(ap_string: str) -> list[tuple[str, str, int]]:
     """
@@ -120,9 +107,11 @@ def parse_ap_tag(ap_string: str) -> list[tuple[str, str, int]]:
     return hits
 
 
-def get_fname(chrom_name: str, chrom_map: dict[str, str]) -> Optional[str]:
-    return chrom_map.get(chrom_name)
+def get_contig_id(contig_name: str, contig_map: dict[str, str]) -> Optional[str]:
+    return contig_map.get(contig_name)
 
+def get_contig_length(contig_name: str, contig_map: dict[str, str]) -> Optional[str]:
+    return contig_map.get(contig_name)
 
 def get_spacer_id(spacer_sequence: str, spacer_map: dict[str, int]) -> Optional[int]:
     return spacer_map.get(spacer_sequence)
@@ -130,17 +119,13 @@ def get_spacer_id(spacer_sequence: str, spacer_map: dict[str, int]) -> Optional[
 
 def process_paf(
     paf_path: Path,
-    source_genome: str,
-    chrom_map: dict[str, str],
+    contig_map: dict[str, str],
+    contig_length: dict[str, int],
     spacer_map: dict[str, int],
-    gff_dir: str,
-) -> list[tuple[str, str, int, int, int, str]]:
-    """
-    Returns a list of hit rows:
-        (fname_src, fname_dst, spacer_id, start_hit, end_hit, strand_hit)
-    one per accession match (primary + ap:Z alternates) per PAF line.
-    """
-    hits: list[tuple[str, str, int, int, int, str]] = []
+    gff_map: dict[int, tuple]
+) -> list[tuple[str, str, int, int, int, str, int]]:
+
+    hits: list[tuple[str, str, int, int, int, str, int]] = []
 
     with open(paf_path) as f:
         for line in f:
@@ -148,84 +133,82 @@ def process_paf(
             if len(fields) < 12:
                 continue
 
-            spacer_sequence = fields[0]
-            primary_chrom = fields[5]
+            query_name = fields[0]
+            source_contig, spacer_sequence = query_name.split(":", 1)
+            primary_contig = fields[5]
             primary_strand = fields[4]
             primary_start = int(fields[7])
             primary_end = int(fields[8])
             block_len = primary_end - primary_start
+            spacer_len = len(spacer_sequence)
+
+            # Exact matches only: the whole spacer is aligned, every aligned base
+            # matches (col 10), and there are no gaps (col 11 == spacer length)
+            query_start = int(fields[2])
+            query_end = int(fields[3])
+            n_matches = int(fields[9])
+            aln_block_len = int(fields[10])
+            if not (
+                query_start == 0
+                and query_end == spacer_len
+                and n_matches == spacer_len
+                and aln_block_len == spacer_len
+            ):
+                continue
 
             spacer_id = get_spacer_id(spacer_sequence, spacer_map)
             if spacer_id is None:
                 continue
 
             # primary hit: real coordinates from PAF target fields
-            candidates = [(primary_chrom, primary_strand, primary_start, primary_end)]
+            candidates = [(primary_contig, primary_strand, primary_start, primary_end)]
 
             for field in fields[12:]:
                 if field.startswith("ap:Z:"):
-                    for acc, strand, pos in parse_ap_tag(field[5:]):
-                        candidates.append((acc, strand, pos, pos + block_len))
+                    for contig_name_dst, strand, pos in parse_ap_tag(field[5:]):
+                        candidates.append((contig_name_dst, strand, pos, pos + block_len))
                     break
 
-            for acc, strand, start_hit, end_hit in candidates:
-                fname_dst = get_fname(acc, chrom_map)
-                if fname_dst is None:
-                    continue
-                _, seq_lengths = parse_gff3(Path(f"{gff_dir}/{fname_dst}/genomic.gff.gz"))
-                bin_id = get_bin_id(start_hit, end_hit, seq_lengths.get(acc, 0))
-                hits.append((source_genome, fname_dst, spacer_id, start_hit, end_hit, bin_id, strand))
+            for contig_name_dst, strand, start_hit, end_hit in candidates:
+                contig_id_src = get_contig_id(source_contig, contig_map)
+                contig_id_dst = get_contig_id(contig_name_dst, contig_map)
+                auto = 0
+                if contig_id_src == contig_id_dst:
+                    auto = 1
+                seq_length = get_contig_length(contig_name_dst, contig_length)
+                # bin_id = get_bin_id(start_hit + 1, end_hit, seq_length) # PAF is 0-based
+                bin_id = best_bin_id(gff_map, contig_id_dst, start_hit + 1, end_hit)
+                hits.append((contig_id_src, contig_id_dst, spacer_id, start_hit, end_hit, bin_id, strand, auto))
 
     return hits
 
 
-def load_chrom_map(chrommap_csv_path: str) -> dict[str, str]:
-    """
-    Load chrommap CSV into a {contig_name: fname} dict
-    """
-    df = pd.read_csv(chrommap_csv_path)
-    return dict(zip(df["contig_name"], df["fname"]))
-
-
-def load_spacer_map(spacers_csv_path: str) -> dict[str, int]:
-    """
-    Load spacer CSV into a {spacer_sequence: spacer_id} dict
-    """
-    df = pd.read_csv(spacers_csv_path)
-    return dict(zip(df["spacer_seq"], df["spacer_id"]))
-
-
 def build_genome_graph(
-    paf_files: list[str],
-    chrommap_csv_path: str,
+    paf_file: str,
+    contigmap_csv_path: str,
     spacers_csv_path: str,
-    gff_dir: str,
+    gff_csv_path: str
 ) -> nx.DiGraph:
-    """
-    Build a directed genome graph: edge (fname_src -> fname_dst) carries a list
-    of hits, each (hit_id, spacer_id, start_hit, end_hit, strand_hit).
-    """
+
     G = nx.DiGraph()
 
-    chrom_map = load_chrom_map(chrommap_csv_path)
+    contig_length = load_contig_length(contigmap_csv_path)
+    contig_map = load_contig_id(contigmap_csv_path)
     spacer_map = load_spacer_map(spacers_csv_path)
+    gff_map = load_gff_map(gff_csv_path)
 
-    for paf_file in paf_files:
-        paf_path = Path(paf_file)
-        source_genome = paf_path.stem.split("_spacers")[0]
-        hits = process_paf(paf_path, source_genome, chrom_map, spacer_map, gff_dir)
-        for fname_src, fname_dst, spacer_id, start_hit, end_hit, bin_id, strand_hit in hits:
-            if not fname_dst or fname_dst == fname_src:
-                continue
-            if G.has_edge(fname_src, fname_dst):
-                G[fname_src][fname_dst]["hits"].append(
-                    (spacer_id, start_hit, end_hit, bin_id, strand_hit)
-                )
-            else:
-                G.add_edge(
-                    fname_src, fname_dst,
-                    hits=[(spacer_id, start_hit, end_hit, bin_id, strand_hit)],
-                )
+    paf_path = Path(paf_file)
+    hits = process_paf(paf_path, contig_map, contig_length, spacer_map, gff_map)
+    for contig_id_src, contig_id_dst, spacer_id, start_hit, end_hit, bin_id, strand_hit, auto in hits:
+        if G.has_edge(contig_id_src, contig_id_dst):
+            G[contig_id_src][contig_id_dst]["hits"].append(
+                (spacer_id, start_hit, end_hit, bin_id, strand_hit, auto)
+            )
+        else:
+            G.add_edge(
+                contig_id_src, contig_id_dst,
+                hits=[(spacer_id, start_hit, end_hit, bin_id, strand_hit, auto)],
+            )
 
     for _, _, data in G.edges(data=True):
         data["weight"] = len(data["hits"])
@@ -235,22 +218,19 @@ def build_genome_graph(
 
 def graph_to_entries(
     G: nx.DiGraph,
-) -> list[tuple[str, str, int, int, int, str]]:
-    """
-    Flatten the graph into rows matching panbacgraph_table:
-        (fname_src, fname_dst, spacer_id, start_hit, end_hit, strand_hit)
-    """
-    entries: list[tuple[str, str, int, int, int, str]] = []
-    for fname_src, fname_dst, data in G.edges(data=True):
-        for spacer_id, start_hit, end_hit, bin_id, strand_hit in data.get("hits", []):
-            entries.append((fname_src, fname_dst, spacer_id, start_hit, end_hit, bin_id, strand_hit))
+) -> list[tuple[int, int, int, int, int, int, str, int]]:
+
+    entries: list[tuple[int, int, int, int, int, int, str, int]] = []
+    for contig_id_src, contig_id_dst, data in G.edges(data=True):
+        for spacer_id, start_hit, end_hit, bin_id, strand_hit, auto in data.get("hits", []):
+            entries.append((contig_id_src, contig_id_dst, spacer_id, start_hit, end_hit, bin_id, strand_hit, auto))
     return entries
 
 
 def write_entries_to_csv(
-    entries: list[tuple[str, str, int, int, int, str]], csv_path: str
+    entries: list[tuple[int, int, int, int, int, int, str, int]], csv_path: str
 ) -> None:
-    fieldnames = ["fname_src", "fname_dst", "spacer_id", "start_hit", "end_hit", "bin_id", "strand_hit"]
+    fieldnames = ["contig_id_src", "contig_id_dst", "spacer_id", "start_hit", "end_hit", "bin_id", "strand_hit", "auto"]
 
     deduped = list(dict.fromkeys(entries))  # preserves order, drops exact dupes
 
@@ -259,35 +239,17 @@ def write_entries_to_csv(
         writer.writerow(fieldnames)
         writer.writerows(deduped)
 
-
-def read_entries_from_csv(csv_path: str) -> list[tuple[str, str, int, int, int, str]]:
-    df = pd.read_csv(csv_path)
-    return list(
-        df[["fname_src", "fname_dst", "spacer_id", "start_hit", "end_hit", "bin_id", "strand_hit"]]
-        .itertuples(index=False, name=None)
-    )
-
-
-paf_files = snakemake.input["interactions"]
-chrommap_csv_path = snakemake.input["chrommap_csv"]
-spacers_csv_path = snakemake.input["spacers_csv"]
+paf_file = snakemake.input["all_interactions"]
+contigmap_csv_path = snakemake.input["contigmap_csv"]
+spacers_csv_path = snakemake.input["spacerseq_csv"]
+gff_csv_path = snakemake.input["gff_csv"]
 graph_csv_path = snakemake.output["graph_csv"]
-gff_dir = snakemake.params["gff_dir"]
-log = snakemake.log[0]
 
-with open(log, "w") as log_f:
-    sys.stderr = log_f
-    
-    try:
-        G = build_genome_graph(
-            paf_files,
-            chrommap_csv_path,
-            spacers_csv_path,
-            gff_dir
-        )
-        entries = graph_to_entries(G)
-        write_entries_to_csv(entries, graph_csv_path)
-    except Exception:
-        traceback.print_exc(file=log_f)
-        log_f.flush()
-        raise
+G = build_genome_graph(
+    paf_file,
+    contigmap_csv_path,
+    spacers_csv_path,
+    gff_csv_path
+)
+entries = graph_to_entries(G)
+write_entries_to_csv(entries, graph_csv_path)

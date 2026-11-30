@@ -10,11 +10,12 @@
   --line: #dde3e4;          /* hairlines / borders */
   --text: #16211f;          /* primary text */
   --text-muted: #667077;    /* secondary text */
-  --accent-teal: #2f8f83;
+  --accent-blue: #0C447C;
   --accent-amber: #b8792f;
   --accent-violet: #7d5fd6;
   --accent-coral: #c9553f;
-  --focus-ring: #2f8f83;
+  --accent-teal: #2f8f83;
+  --focus-ring: #0C447C;
 
   /* Type */
   --font-body: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -71,7 +72,7 @@ select:focus-visible,
 }
 
 a {
-  color: var(--accent-teal);
+  color: var(--accent-blue);
 }
 
 /* ==========================================================================
@@ -83,20 +84,93 @@ a {
   padding: 0px 24px 80px;
 }
 
+/* Header: the banner spans the full page width, and the page tabs hang
+   straight off its bottom edge. The shell has 24px of side padding, which
+   the header cancels so the banner can run edge to edge. */
 .app-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 10px;
-  margin-bottom: 40px;
-  margin-left: -24px;
-  margin-right: -24px;
+  margin: 0 -24px 36px;
 }
 
+/* The banner's own blue shows through if the scaled image ever lands on a
+   fractional pixel, so no hairline of page background appears under it. */
+.app-header > .app-banner {
+  display: block;
+  line-height: 0;
+  background: var(--accent-blue);
+}
+
+/* Always exactly as wide as the page; the height follows the banner's
+   proportions (900 x 74). aspect-ratio reserves that space before it loads. */
 .app-logo {
-  height: 100%;
-  width: auto;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 900 / 74;
+}
+
+/* Tabs hang from the banner. Only the bottom corners are rounded: the top
+   edge is flush with the banner. Inactive tabs are short; the active one is
+   blue like the banner and comes further down. The nav is as tall as the
+   active tab on every page, so nothing below it moves when you switch. */
+.view-toggle {
+  --tab-r: 10px; /* corner radius, also the size of the curve joining the active tab to the banner */
+  display: flex;
+  align-items: flex-start;
+  gap: 14px; /* wider than --tab-r so a tab's curve never overlaps its neighbour */
+  margin: 0 0 0 24px;
+}
+
+.view-toggle-btn {
+  position: relative;
+  display: inline-block;
+  text-decoration: none;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  padding: 9px 20px 10px;
+  border: 1px solid var(--line);
+  border-top: none;
+  border-radius: 0 0 var(--tab-r) var(--tab-r);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: padding-bottom 0.18s ease, background 0.15s ease, color 0.15s ease,
+    border-color 0.15s ease, box-shadow 0.18s ease;
+}
+.view-toggle-btn:hover {
+  padding-bottom: 13px; /* peeks down a little under the pointer */
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+  background: var(--surface-hover);
+}
+.view-toggle-btn.active {
+  padding-bottom: 18px; /* comes down */
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: var(--bg);
+  font-weight: 500;
+  box-shadow: 0 4px 10px rgba(12, 68, 124, 0.22);
+}
+
+/* The concave curves where the active tab meets the banner, so it reads as
+   growing out of it rather than being stuck underneath. Each is a square
+   whose quarter-circle cut-out leaves blue only in the corner by the tab. */
+.view-toggle-btn.active::before,
+.view-toggle-btn.active::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: var(--tab-r);
+  height: var(--tab-r);
+  pointer-events: none;
+}
+.view-toggle-btn.active::before {
+  left: calc(-1 * var(--tab-r) - 1px); /* the 1px is the tab's own border */
+  background: radial-gradient(circle at 0 100%, transparent var(--tab-r), var(--accent-blue) calc(var(--tab-r) + 0.5px));
+}
+.view-toggle-btn.active::after {
+  right: calc(-1 * var(--tab-r) - 1px);
+  background: radial-gradient(circle at 100% 100%, transparent var(--tab-r), var(--accent-blue) calc(var(--tab-r) + 0.5px));
 }
 
 .app-status {
@@ -112,7 +186,7 @@ a {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent-teal);
+  background: var(--accent-blue);
 }
 .status-dot.dot-error {
   background: var(--accent-coral);
@@ -143,6 +217,31 @@ a {
   margin-bottom: 14px;
 }
 
+/* The smaller section title (28px), shared by the panels of the split row and by the
+   CRISPR arrays and Query sections. The 4px of padding is the extra room the 40px titles
+   have above them because of their taller line. */
+.panel-eyebrow-sm {
+  font-size: 28px;
+  padding-top: 4px;
+}
+
+/* A title centred over its panel (the taxa interaction graph's). */
+.panel-eyebrow-center {
+  text-align: center;
+}
+
+/* A section title with something on its right (the connection status next to "Network browser"). */
+.panel-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.panel-title-row .panel-eyebrow {
+  margin-bottom: 0;
+}
+
 .panel-caption-status-row {
   display: flex;
   align-items: baseline;
@@ -160,7 +259,7 @@ a {
 
 .panel-row {
   display: grid;
-  grid-template-columns: 3fr 1fr;
+  grid-template-columns: 3fr 2fr;
   gap: var(--gap);
   align-items: start;
 }
@@ -195,7 +294,7 @@ a {
 .success-banner {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--accent-teal);
+  color: var(--accent-blue);
   background: rgba(47, 143, 131, 0.08);
   border: 1px solid rgba(47, 143, 131, 0.3);
   border-radius: var(--radius);
@@ -208,7 +307,7 @@ a {
    ========================================================================== */
 .stat-strip {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 16px;
   margin-top: 18px;
 }
@@ -240,7 +339,8 @@ a {
 /* ==========================================================================
    Network graph — light dot-grid canvas
    ========================================================================== */
-.network-canvas-wrap {
+.network-canvas-wrap,
+.taxon-graph-canvas {
   position: relative;
   border-radius: var(--radius);
   overflow: hidden;
@@ -250,23 +350,10 @@ a {
   border: 1px solid var(--line);
 }
 
-.network-canvas-wrap svg {
+.network-canvas-wrap canvas.network-canvas {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-/* The group that carries the pan/zoom transform (see NetworkGraph.jsx's
-   gRef, written to directly on every wheel/drag frame, bypassing React).
-   Without this hint, a large graph (hundreds/thousands of nodes+edges)
-   can get fully repainted by the browser on every single frame of a
-   pan/zoom gesture -- will-change promotes it to its own compositor
-   layer, so the browser rasterizes it once and then just moves/scales
-   that cached layer on the GPU, independent of how many elements are
-   inside. This is what actually makes panning/zooming a big graph feel
-   smooth. */
-.graph-viewport {
-  will-change: transform;
 }
 
 /* ==========================================================================
@@ -297,7 +384,7 @@ a {
   height: 13px;
   border-radius: 50%;
   border: 2px solid rgba(47, 143, 131, 0.25);
-  border-top-color: var(--accent-teal);
+  border-top-color: var(--accent-blue);
   animation: plot-spin 0.7s linear infinite;
 }
 
@@ -319,6 +406,87 @@ a {
   white-space: nowrap;
   transform: translate(-50%, -130%);
   z-index: 5;
+}
+
+/* A label pinned by a click: it takes the mouse so its text can be selected, and
+   carries a button that opens the genome in the genome browser. */
+.node-tooltip-pinned {
+  pointer-events: auto;
+  user-select: text;
+  cursor: text;
+  outline: 2px solid var(--accent-blue);
+}
+.node-tooltip-action {
+  margin-left: 10px;
+  padding: 1px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  color: #ffffff;
+  background: transparent;
+  border: 1px solid #8fa3a8;
+  border-radius: 3px;
+  cursor: pointer;
+  user-select: none;
+}
+.node-tooltip-action:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* Stacks the floating graph controls (color toggle, plasmid toggle)
+   in the top-left corner of the network canvas. */
+.graph-controls {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.color-toggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
+}
+
+.color-toggle-label {
+  padding: 0 6px 0 4px;
+  color: var(--text-muted);
+}
+
+.color-toggle-btn {
+  font: inherit;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.color-toggle-btn:hover {
+  color: var(--text);
+}
+
+.color-toggle-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.color-toggle-btn:disabled:hover {
+  color: var(--text-muted);
+}
+
+.color-toggle-btn.active {
+  background: var(--text);
+  color: #ffffff;
 }
 
 .legend {
@@ -376,7 +544,7 @@ a {
   min-height: 130px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--accent-teal);
+  border-left: 3px solid var(--accent-blue);
   border-radius: var(--radius);
   color: var(--text);
   font-family: var(--font-mono);
@@ -413,8 +581,8 @@ a {
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 .btn:hover {
-  border-color: var(--accent-teal);
-  color: var(--accent-teal);
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
   background: var(--surface-hover);
 }
 .btn:disabled {
@@ -423,15 +591,15 @@ a {
 }
 
 .btn-primary {
-  background: var(--accent-teal);
-  border-color: var(--accent-teal);
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
   color: #ffffff;
   font-weight: 500;
 }
 .btn-primary:hover {
   color: #ffffff;
-  background: #267c72;
-  border-color: #267c72;
+  background: #145a9e;
+  border-color: #145a9e;
 }
 
 .btn-danger:hover {
@@ -460,7 +628,7 @@ a {
   top: 0;
   text-align: left;
   background: var(--surface);
-  color: var(--accent-teal);
+  color: var(--accent-blue);
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
@@ -487,4 +655,781 @@ a {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+/* ==========================================================================
+   Genome selector
+   ========================================================================== */
+.genome-selector {
+  display: flex;
+  gap: var(--gap);
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.genome-selector-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+
+.genome-selector-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.select-input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent-blue);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.select-input:hover {
+  border-color: var(--accent-blue);
+}
+.select-input:disabled {
+  cursor: not-allowed;
+  color: var(--text-muted);
+  border-left-color: var(--line);
+}
+
+/* ==========================================================================
+   Combobox (typeahead species/filename fields)
+   ========================================================================== */
+.combobox-shell {
+  position: relative;
+}
+
+.combobox-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+}
+
+.combobox-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.combobox-option.is-highlighted,
+.combobox-option:hover {
+  background: rgba(47, 143, 131, 0.14);
+}
+
+.combobox-hint {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.combobox-empty {
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* A tooltip that positions itself inside its canvas (see NodeTooltip.jsx): it sets
+   its own left/top, so the shared "above the node" transform is switched off, and
+   text wider than the canvas wraps instead of being cut off. */
+.node-tooltip-fitted {
+  transform: none;
+  white-space: normal;
+  width: max-content;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.annotation-tooltip {
+  min-width: 180px;
+  line-height: 1.5;
+  /* .node-tooltip's shared transform shifts the box UP by 130% of its
+     own height, which assumes empty space above the anchor point (true
+     for e.g. the network graph's node labels). Here the anchor sits at
+     the very top of the chart (top: 8, inside a container with
+     overflow: hidden), so shifting upward pushes almost the whole box
+     above the visible area and clips it out entirely. Override to grow
+     downward from the anchor instead. */
+  transform: translateX(-50%);
+}
+.annotation-tooltip-row {
+  display: flex;
+  gap: 6px;
+}
+.annotation-tooltip-key {
+  color: #c9d6da;
+  flex: 0 0 auto;
+}
+.annotation-tooltip-val {
+  color: #ffffff;
+  word-break: break-word;
+}
+
+/* ==========================================================================
+   Genome density track (IGV-style zoom/pan)
+   ========================================================================== */
+.density-toolbar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap);
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.density-locus-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.density-locus-input {
+  width: 200px;
+}
+
+.density-wrap {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.density-svg {
+  display: block;
+  width: 100%;
+  cursor: grab;
+}
+.density-svg:active {
+  cursor: grabbing;
+}
+
+.density-overview {
+  position: relative;
+  height: 28px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.density-overview-window {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  background: rgba(47, 143, 131, 0.28);
+  border: 1px solid var(--accent-blue);
+  border-radius: 3px;
+  cursor: grab;
+}
+.density-overview-window:active {
+  cursor: grabbing;
+}
+
+/* ==========================================================================
+   Genome selector
+   ========================================================================== */
+.genome-selector {
+  display: flex;
+  gap: var(--gap);
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.genome-selector-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+
+.genome-selector-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.select-input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent-blue);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.select-input:hover {
+  border-color: var(--accent-blue);
+}
+.select-input:disabled {
+  cursor: not-allowed;
+  color: var(--text-muted);
+  border-left-color: var(--line);
+}
+/* --- Contig selector (button row for GenomeDensityPlot's contig scoping) --- */
+.contig-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.contig-btn {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.contig-btn:hover {
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+  background: var(--surface-hover);
+}
+.contig-btn.active {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: var(--bg);
+}
+.contig-btn-name {
+  font-weight: 500;
+}
+.contig-btn-length {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+
+/* ==========================================================================
+   Taxon selector (Genus -> Species picker above the network graph)
+   ========================================================================== */
+.taxon-selector {
+  margin-bottom: 18px;
+}
+
+/* Reuses .genome-selector / .combobox for the two fields; the Add button
+   sits on the same row, lined up with the bottom of the inputs. */
+.taxon-selector-row {
+  align-items: flex-end;
+  margin-top: 0;
+}
+
+.taxon-query {
+  height: 37px; /* same as .select-input, so the row lines up */
+  padding-top: 0;
+  padding-bottom: 0;
+  min-width: 96px;
+  white-space: nowrap;
+}
+
+.taxon-help {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.taxon-list {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.taxon-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.taxon-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent-blue);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.taxon-chip-kind {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.taxon-chip-remove {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 4px;
+}
+.taxon-chip-remove:hover {
+  color: var(--accent-coral);
+}
+
+.taxon-clear {
+  flex-shrink: 0;
+  padding: 6px 12px;
+}
+
+
+/* ==========================================================================
+   Arrays-per-species chart
+   ========================================================================== */
+.array-chart-wrap {
+  width: 100%;
+  overflow: hidden; /* the SVG is sized to this box, never wider */
+}
+
+/* Deliberately not .bar-chart: that rule forces width: 100%, which would
+   squeeze (and clip) a chart that is meant to be wider than its panel. */
+.array-chart {
+  display: block;
+  max-width: none;
+}
+
+.array-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.array-legend-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 7px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.chart-note {
+  margin: -6px 0 14px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+
+/* ==========================================================================
+   Genome browser (IGV-style)
+   ========================================================================== */
+.igv-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gap);
+  margin-bottom: 18px;
+}
+.igv-picker .genome-selector {
+  flex: 1 1 520px;
+  margin-top: 0;
+}
+.igv-contig {
+  flex: 0 1 320px; /* wide enough for "AP022895.1 · 278.7 kb (plasmid)" */
+  min-width: 200px;
+}
+/* "Whole contig", the Gini and the hits-in-view text, kept together: the group
+   takes the rest of the toolbar's row (or wraps to a row of its own when the
+   window is too narrow) and spreads its three members across it. */
+.igv-toolbar-tail {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+
+/* The genome's Gini index, as plain text in the browser's toolbar. Its slot
+   fills the free space between "Whole contig" and the info text on the right
+   and centres the text in it: the toolbar's gap is the same on both sides, so
+   the text sits exactly halfway between the two. */
+.igv-gini-slot {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+}
+.igv-gini {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: default;
+}
+.igv-gini-value {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.igv-contig .select-input {
+  width: 100%;
+  height: 37px; /* same as the comboboxes beside it */
+  /* The 10px top/bottom padding of .select-input leaves too little room inside
+     a 37px box, clipping descenders (the "p" in "(plasmid)"). The browser
+     centres the text vertically in a select by itself, so drop it. */
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.igv {
+  position: relative;
+  background: #fff;
+  border: 1px solid #c9d1d4;
+  border-radius: 4px;
+  outline: none;
+}
+.igv:focus-visible {
+  box-shadow: 0 0 0 2px rgba(12, 68, 124, 0.3);
+}
+
+.igv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 8px 12px;
+  background: #f3f5f6;
+  border-bottom: 1px solid #c9d1d4;
+  border-radius: 4px 4px 0 0;
+}
+.igv-locus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.igv-locus-input {
+  width: 340px;
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.igv-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.igv-zoom input[type="range"] {
+  width: 150px;
+  accent-color: var(--accent-blue);
+}
+.igv-zoom-btn {
+  width: 30px;
+  padding: 4px 0;
+  font-size: 18px;
+  line-height: 1;
+}
+.igv-toolbar-info {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.igv-locus-error {
+  margin: 0;
+  border-radius: 0;
+}
+
+.igv-canvas {
+  position: relative;
+}
+/* The ordinary arrow throughout, like IGV: no grab hand for panning and no
+   pointing hand over hits and genes (they still highlight on hover). */
+.igv-svg,
+.igv-svg.dragging,
+.igv-feature {
+  cursor: default;
+}
+.igv-svg {
+  display: block;
+  user-select: none;
+}
+.igv-feature:hover {
+  stroke: #111;
+  stroke-width: 1;
+}
+
+.igv-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 12px;
+  background: #f3f5f6;
+  border-top: 1px solid #c9d1d4;
+  border-radius: 0 0 4px 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.igv-cursor-readout {
+  color: #d63030;
+}
+
+.igv-empty {
+  padding: 70px 24px;
+  text-align: center;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  background: #fafbfb;
+  border: 1px solid #c9d1d4;
+  border-radius: 4px;
+}
+
+.igv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.igv-legend-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.igv-legend-group b {
+  font-weight: 600;
+  color: var(--text);
+}
+.igv-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.igv-legend-item i {
+  display: inline-block;
+  width: 14px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.igv-popup {
+  position: absolute;
+  z-index: 6;
+  background: #fff;
+  border: 1px solid #a9b3b7;
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  font-size: 10.4px; /* was 13px */
+}
+.igv-popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px; /* was 7px 10px */
+  background: #f3f5f6;
+  border-bottom: 1px solid #d5dbdd;
+  border-radius: 4px 4px 0 0;
+}
+.igv-popup-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px; /* was 8px */
+  font-weight: 600;
+}
+.igv-popup-title i {
+  display: inline-block;
+  width: 10px; /* was 12px */
+  height: 10px;
+  border-radius: 2px;
+}
+.igv-popup-close {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 16px; /* was 20px */
+  line-height: 1;
+  color: var(--text-muted);
+  padding: 0 4px;
+}
+.igv-popup-close:hover {
+  color: var(--accent-coral);
+}
+.igv-popup-body {
+  margin: 0;
+  padding: 8px 10px 5px; /* was 10px 12px 6px */
+  font-size: 10.8px; /* was 13.5px */ /* everything but the title */
+}
+.igv-popup-row {
+  display: grid;
+  grid-template-columns: 93px 1fr; /* was 116px */
+  gap: 6px; /* was 8px */
+  padding: 2px 0;
+}
+.igv-popup-row dt {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.igv-popup-row dd {
+  margin: 0;
+  word-break: break-word;
+  font-family: var(--font-mono);
+  font-size: 12px; /* was 15px */
+}
+/* A sequence of up to 50 nt always stays on one row (the popup is made wide enough for it). */
+.igv-popup-row dd.igv-popup-seq {
+  white-space: nowrap;
+}
+.igv-popup-foot {
+  padding: 5px 10px 8px; /* was 6px 12px 10px */
+  font-size: 10.4px; /* was 13px */
+}
+.igv-popup-foot button {
+  font-size: inherit;
+  padding: 7px 13px; /* was .btn default 9px 16px */
+}
+
+/* ==========================================================================
+   A row of two panels sharing the width equally (Hits features distribution
+   and the genus/species graph)
+   ========================================================================== */
+.panel-split {
+  display: grid;
+  /* The first column (the hit features) is never narrower than its 28px title "HIT FEATURES' STATS"
+     (19 characters x 19.6px = 372px), so the title stays on one line; the graph takes the rest. */
+  grid-template-columns: minmax(380px, 1fr) 3fr;
+  gap: var(--gap);
+  align-items: start;
+  padding-top: 4px; /* the 28px titles here have a little less room above them than the 40px ones elsewhere (padding, not margin: a margin would collapse into the section above's) */
+  margin-bottom: 56px; /* the spacing between sections, now on the row rather than on each panel */
+}
+.panel-split > .panel {
+  margin-bottom: 0;
+  min-width: 0; /* let a grid item shrink below its content's width */
+}
+/* Half the width cannot carry the full-size section titles on one line. */
+.panel-split .panel-eyebrow {
+  font-size: 28px;
+  white-space: nowrap; /* a title never wraps onto a second line */
+}
+/* The Hits panel's two charts are stacked, each as wide as the half. */
+.panel-split .panel-row {
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+@media (max-width: 1100px) {
+  .panel-split {
+    grid-template-columns: 1fr;
+  }
+  .panel-split > .panel {
+    margin-bottom: 56px;
+  }
+  .panel-split > .panel:last-child {
+    margin-bottom: 0;
+  }
+}
+
+/* Slider under the taxon graph: keep only edges with at least N shared spacers. */
+.edge-slider {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
+}
+.edge-slider-input {
+  width: 64px;
+  font: inherit;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--text);
+}
+.edge-slider-range {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  accent-color: var(--text);
+}
+.edge-slider-label {
+  white-space: nowrap;
+}
+
+/* Slider under the CRISPR arrays chart: moves the window of species shown. */
+.array-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 0 16px 0 76px; /* lines up with the plot area */
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.array-slider-range {
+  width: 100%; /* fixed: spans the plot area, nothing beside it can change its size */
+  min-width: 0;
+  cursor: pointer;
+  accent-color: var(--text);
 }

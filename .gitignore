@@ -1,16 +1,26 @@
-# Ignore data, results, logs and test directories
-db/data/
-db/results/
-db/logs/
-db/plots/
+# --- Everywhere ---------------------------------------------------------
+# Hidden files and directories in every subdirectory (.env*, .next, .DS_Store, .vscode, .idea, .snakemake, .pytest_cache, ...), except git's own files
+.*
+!.gitignore
+!.gitattributes
 
-# Ignore workflow logs
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+venv/
+.venv/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Logs
+*.log
+
+# --- Workflow -----------------------------------------------------------
+db/workflow/data/
+db/workflow/results/
 db/workflow/logs/
-db/workflow/logs/**
-
-# Ignore hidden files/directories inside workflow
-db/workflow/**/.*
-db/workflow/**/.*/**
-
-# Ignore nohup output files
-nohup.out
+db/workflow/plots/
