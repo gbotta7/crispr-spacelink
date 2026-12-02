@@ -12,5 +12,5 @@ sample_list = [l.split('\t')[0].strip() for l in open(config["sample_list_path"]
 
 rule all:
     input:
-        os.path.join(WORKDIR, "results/interactions/spacers2spacers_hits.paf"),
-        # os.path.join(WORKDIR, "results/viruses")
+        # os.path.join(WORKDIR, "results/db/crispr-spacelink.db")
+        os.path.join(WORKDIR, "results/viruses")

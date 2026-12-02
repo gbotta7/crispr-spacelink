@@ -54,11 +54,15 @@ def parse_repeats(field: str):
     return [chunk.strip() for chunk in field.split("|")]
 
 def load_fasta_gz(path):
+    """contig ID -> (full header description, sequence). The description is kept so that
+    downstream steps (e.g. is_plasmid in build_contigmap_table) still see it after masking."""
     with gzip.open(path, "rt") as f:
-        return {rec.id: str(rec.seq) for rec in SeqIO.parse(f, "fasta")}
+        return {rec.id: (rec.description, str(rec.seq)) for rec in SeqIO.parse(f, "fasta")}
 
 def write_fasta_gz(path, contigs):
-    records = [SeqRecord(Seq(seq), id=header, description="") for header, seq in contigs.items()]
+    # rec.description already starts with the ID, so Biopython writes the original header line;
+    # the sequence name (first word) is unchanged
+    records = [SeqRecord(Seq(seq), id=cid, description=desc) for cid, (desc, seq) in contigs.items()]
     with gzip.open(path, "wt") as out:
         SeqIO.write(records, out, "fasta")
 
@@ -80,7 +84,8 @@ def mask_genome(in_fa_file, out_fa_file, locations):
         contig, start, end = loc
         regions_by_contig.setdefault(contig, []).append((start, end))
     for contig, regions in regions_by_contig.items():
-        contigs[contig] = mask_regions(contigs[contig], regions)
+        desc, seq = contigs[contig]
+        contigs[contig] = (desc, mask_regions(seq, regions))
         
     write_fasta_gz(out_fa_file, contigs)
 

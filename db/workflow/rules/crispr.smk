@@ -40,59 +40,59 @@ sample_list = [l.split('\t')[0].strip() for l in open(config["sample_list_path"]
 #         "../scripts/py/parse_pilercr_report.py"
 
 
-rule filter_out_lcl_contigs:
-    input:
-        genome_fa = os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/{sample}_genomic.fna.gz"),
-    output:
-        genome_fa = os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/{sample}_genomic_no_lcl.fna.gz")
-    log:
-        "logs/minced_crispr_array/clean_lcl_contigs/{sample}.log"
-    threads: 1
-    shell:
-        """
-        seqkit grep -j {threads} -v -r -p '^lcl\\|' {input.genome_fa} -o {output.genome_fa} 2> {log}
-        """
+# rule filter_out_lcl_contigs:
+#     input:
+#         genome_fa = os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/{sample}_genomic.fna.gz"),
+#     output:
+#         genome_fa = os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/{sample}_genomic_no_lcl.fna.gz")
+#     log:
+#         "logs/minced_crispr_array/clean_lcl_contigs/{sample}.log"
+#     threads: 1
+#     shell:
+#         """
+#         seqkit grep -j {threads} -v -r -p '^lcl\\|' {input.genome_fa} -o {output.genome_fa} 2> {log}
+#         """
 
-rule prepare_minced_input_folder:
-    input:
-        genome_fa = expand(
-            os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/{sample}_genomic_no_lcl.fna.gz"),
-            sample=sample_list
-            )
-    output:
-        minced_indir = temp(directory(os.path.join(WORKDIR, "data/minced_fna")))
-    threads: 30
-    shell:
-        """
-        mkdir -p {output.minced_indir};
-        printf '%s\n' {input.genome_fa} | xargs -P {threads} -I{{}} sh -c 's=$(basename "$1" _genomic_no_lcl.fna.gz); zcat "$1" > "$2/$s.fna"' _ {{}} {output.minced_indir}
-        """
+# rule prepare_minced_input_folder:
+#     input:
+#         genome_fa = expand(
+#             os.path.join(WORKDIR, "data/ncbi_dataset/data/{sample}/{sample}_genomic_no_lcl.fna.gz"),
+#             sample=sample_list
+#             )
+#     output:
+#         minced_indir = temp(directory(os.path.join(WORKDIR, "data/minced_fna")))
+#     threads: 30
+#     shell:
+#         """
+#         mkdir -p {output.minced_indir};
+#         printf '%s\n' {input.genome_fa} | xargs -P {threads} -I{{}} sh -c 's=$(basename "$1" _genomic_no_lcl.fna.gz); zcat "$1" > "$2/$s.fna"' _ {{}} {output.minced_indir}
+#         """
 
-rule minced_detect_crispr_arrays:
-    input:
-        minced_indir = os.path.join(WORKDIR, "data/minced_fna")
-    output:
-        minced_outdir = directory(os.path.join(WORKDIR, "results/crispr/minced"))
-    log:
-        "logs/minced_crispr_array/panbac.log"
-    shell:
-        """
-        cctk minced -i {input.minced_indir} -o {output.minced_outdir} -m -p 2> {log};
-        """
+# rule minced_detect_crispr_arrays:
+#     input:
+#         minced_indir = os.path.join(WORKDIR, "data/minced_fna")
+#     output:
+#         minced_outdir = directory(os.path.join(WORKDIR, "results/crispr/minced"))
+#     log:
+#         "logs/minced_crispr_array/panbac.log"
+#     shell:
+#         """
+#         cctk minced -i {input.minced_indir} -o {output.minced_outdir} -m -p 2> {log};
+#         """
 
-rule remove_fp_arrays:
-    input:
-        minced_outdir = os.path.join(WORKDIR, "results/crispr/minced"),
-        gff_dir= os.path.join(WORKDIR, "data/ncbi_dataset/data")
-    output:
-        filtered_arrays = os.path.join(WORKDIR, "results/filter_fp/CRISPR_summary_table_filtered.txt"),
-        removed_arrays = os.path.join(WORKDIR, "results/filter_fp/CRISPR_summary_table_removed.txt")
-    params:
-        max_cds_fraction = 0
-    log:
-        "logs/minced_crispr_array/filter_fp.log",
-    script:
-        "../scripts/py/clean_fp_arrays.py"
+# rule remove_fp_arrays:
+#     input:
+#         minced_outdir = os.path.join(WORKDIR, "results/crispr/minced"),
+#         gff_dir= os.path.join(WORKDIR, "data/ncbi_dataset/data")
+#     output:
+#         filtered_arrays = os.path.join(WORKDIR, "results/filter_fp/CRISPR_summary_table_filtered.txt"),
+#         removed_arrays = os.path.join(WORKDIR, "results/filter_fp/CRISPR_summary_table_removed.txt")
+#     params:
+#         max_cds_fraction = 0
+#     log:
+#         "logs/minced_crispr_array/filter_fp.log",
+#     script:
+#         "../scripts/py/clean_fp_arrays.py"
 
 rule minced_process_report:
     input:
@@ -107,71 +107,72 @@ rule minced_process_report:
     script:
         "../scripts/py/parse_minced_report.py"
 
-rule ropebwt3_build_bacterial_idx:
-    input:
-        minced_proc = os.path.join(WORKDIR, "results/spacers/minced"), # to be run after the minced_process_report rule
-        fa_dir = os.path.join(WORKDIR, "data/ncbi_dataset/data")
-    output:
-        bwt_fmr = os.path.join(WORKDIR, "results/idx/panbac.fmr"),
-        bwt_fmd = os.path.join(WORKDIR, "results/idx/panbac.fmd"),
-        bwt_ssa = os.path.join(WORKDIR, "results/idx/panbac.fmd.ssa"),
-        bwt_len = os.path.join(WORKDIR, "results/idx/panbac.fmd.len.gz")
-    log:
-        "logs/idx/ropebwt3_bacterial_idx.log"
-    threads:
-        60
-    shell:
-        """
-        set -euo pipefail
-        find {input.fa_dir} -name '*_no_lcl_masked.fna.gz' -print0 | sort -z \
-          | xargs -0 zcat \
-          | ropebwt3 build -t{threads} -bo {output.bwt_fmr} - 2> {log}
-        ropebwt3 build -i {output.bwt_fmr} -do {output.bwt_fmd} 2>> {log}
-        ropebwt3 ssa -o {output.bwt_ssa} -s8 -t{threads} {output.bwt_fmd} 2>> {log}
-        find {input.fa_dir} -name '*_no_lcl_masked.fna.gz' -print0 | sort -z \
-          | xargs -0 zcat \
-          | seqtk comp | cut -f1,2 | gzip > {output.bwt_len} 2>> {log}
-        """
+# rule ropebwt3_build_bacterial_idx:
+#     input:
+#         minced_proc = os.path.join(WORKDIR, "results/spacers/minced"), # to be run after the minced_process_report rule
+#         fa_dir = os.path.join(WORKDIR, "data/ncbi_dataset/data")
+#     output:
+#         bwt_fmr = os.path.join(WORKDIR, "results/idx/panbac.fmr"),
+#         bwt_fmd = os.path.join(WORKDIR, "results/idx/panbac.fmd"),
+#         bwt_ssa = os.path.join(WORKDIR, "results/idx/panbac.fmd.ssa"),
+#         bwt_len = os.path.join(WORKDIR, "results/idx/panbac.fmd.len.gz")
+#     log:
+#         "logs/idx/ropebwt3_bacterial_idx.log"
+#     threads:
+#         60
+#     shell:
+#         """
+#         set -euo pipefail
+#         find {input.fa_dir} -name '*_no_lcl_masked.fna.gz' -print0 | sort -z \
+#           | xargs -0 zcat \
+#           | ropebwt3 build -t{threads} -bo {output.bwt_fmr} - 2> {log}
+#         ropebwt3 build -i {output.bwt_fmr} -do {output.bwt_fmd} 2>> {log}
+#         ropebwt3 ssa -o {output.bwt_ssa} -s8 -t{threads} {output.bwt_fmd} 2>> {log}
+#         find {input.fa_dir} -name '*_no_lcl_masked.fna.gz' -print0 | sort -z \
+#           | xargs -0 zcat \
+#           | seqtk comp | cut -f1,2 | gzip > {output.bwt_len} 2>> {log}
+#         """
 
-rule concat_spacers:
-    input:
-        minced_proc = os.path.join(WORKDIR, "results/spacers/minced")
-    output:
-        all_spacers = os.path.join(WORKDIR, "results/idx/all_spacers.fa")
-    params:
-        samples = sample_list
-    log:
-        "logs/idx/concat_spacers.log"
-    script:
-        "../scripts/py/cat_sapcers.py"
+# rule concat_spacers:
+#     input:
+#         minced_proc = os.path.join(WORKDIR, "results/spacers/minced")
+#     output:
+#         all_spacers = os.path.join(WORKDIR, "results/idx/all_spacers.fa")
+#     params:
+#         samples = sample_list
+#     log:
+#         "logs/idx/concat_spacers.log"
+#     script:
+#         "../scripts/py/cat_sapcers.py"
 
-rule ropebwt3_bacterial_search:
-    input:
-        bwt_fmd = os.path.join(WORKDIR, "results/idx/panbac.fmd"),
-        all_spacers = os.path.join(WORKDIR, "results/idx/all_spacers.fa")
-    output:
-        all_interactions = os.path.join(WORKDIR, "results/interactions/all_spacers_hits.paf")
-    params:
-        max_hits = 80000
-    log:
-        "logs/search/ropebwt3_search_all.log"
-    threads:
-        64
-    shell:
-        """
-        ropebwt3 sw -e -N100 -p{params.max_hits} -t{threads} -m0 -y1 \
-            {input.bwt_fmd} {input.all_spacers} \
-            > {output.all_interactions} 2>> {log}
-        """
+# rule ropebwt3_bacterial_search:
+#     input:
+#         bwt_fmd = os.path.join(WORKDIR, "results/idx/panbac.fmd"),
+#         all_spacers = os.path.join(WORKDIR, "results/idx/all_spacers.fa")
+#     output:
+#         all_interactions = os.path.join(WORKDIR, "results/interactions/all_spacers_hits.paf")
+#     params:
+#         max_hits = 80000
+#     log:
+#         "logs/search/ropebwt3_search_all.log"
+#     threads:
+#         64
+#     shell:
+#         """
+#         ropebwt3 sw -e -N100 -p{params.max_hits} -t{threads} -m0 -y1 \
+#             {input.bwt_fmd} {input.all_spacers} \
+#             > {output.all_interactions} 2>> {log}
+#         """
 
 rule download_genomad_db:
     output:
-        db_dir = os.path.join(WORKDIR, "data/genomad_db")
+        db_dir = directory(os.path.join(WORKDIR, "data/genomad_db"))
     log:
         "logs/download/download_genomad_db.log"
     shell:
         """
-        genomad download-database {input.db_dir} 2> {log}
+        mkdir -p {output.db_dir};
+        genomad download-database {output.db_dir} 2> {log}
         """
 
 rule concat_fa:
@@ -197,12 +198,12 @@ rule detect_viruses:
         genomad_dir = directory(os.path.join(WORKDIR, "results/viruses"))
     params:
         n_splits = 8
-    threads: 30
+    threads: 60
     log:
         "logs/genomad_detect_viruses/detect_viruses.log"
     shell:
         """
-        genomad end-to-end --cleanup --threads {threads} --splits {params.n_splits} {input.fa_all} {output.genomad_dir} {input.db_dir} &> {log}
+        genomad end-to-end --cleanup --threads {threads} --splits {params.n_splits} {input.fa_all} {output.genomad_dir} {input.db_dir}/genomad_db &> {log}
         """
 
 rule build_contigmap_table:
@@ -291,45 +292,45 @@ rule build_db:
         "../scripts/py/build_db.py"
 
 
-rule print_clean_arrays:
-    input:
-        db = os.path.join(WORKDIR, "results/db/crispr-spacelink.db")
-    output:
-        bed_dir = directory(os.path.join(WORKDIR, "results/clean_arrays/bed_files"))
-    log:
-        "logs/arrays/print_clean_arrays.log"
-    script:
-        "../scripts/py/print_clean_arrays.py"
+# rule print_clean_arrays:
+#     input:
+#         db = os.path.join(WORKDIR, "results/db/crispr-spacelink.db")
+#     output:
+#         bed_dir = directory(os.path.join(WORKDIR, "results/clean_arrays/bed_files"))
+#     log:
+#         "logs/arrays/print_clean_arrays.log"
+#     script:
+#         "../scripts/py/print_clean_arrays.py"
 
 
-rule subset_array_fasta:
-    input:
-        fa_dir  = os.path.join(WORKDIR, "data/ncbi_dataset/data"),
-        bed_dir = os.path.join(WORKDIR, "results/clean_arrays/bed_files")
-    output:
-        fa_dir = directory(os.path.join(WORKDIR, "results/clean_arrays/fa_files"))
-    log:
-        "logs/arrays/subset_array_fasta.log"
-    threads: 30
-    shell:
-        r"""
-        mkdir -p {output.fa_dir}
+# rule subset_array_fasta:
+#     input:
+#         fa_dir  = os.path.join(WORKDIR, "data/ncbi_dataset/data"),
+#         bed_dir = os.path.join(WORKDIR, "results/clean_arrays/bed_files")
+#     output:
+#         fa_dir = directory(os.path.join(WORKDIR, "results/clean_arrays/fa_files"))
+#     log:
+#         "logs/arrays/subset_array_fasta.log"
+#     threads: 30
+#     shell:
+#         r"""
+#         mkdir -p {output.fa_dir}
 
-        find {input.fa_dir} -mindepth 1 -maxdepth 1 -type d -exec basename {{}} \; \
-        | xargs -P {threads} -I @ bash -c '
-            set -euo pipefail
-            sample=@
-            bed={input.bed_dir}/$sample.bed
-            fa={input.fa_dir}/$sample/"$sample"_genomic_no_lcl.fna.gz
-            out={output.fa_dir}/"$sample"_genomic_no_lcl_arrays.fna.gz
+#         find {input.fa_dir} -mindepth 1 -maxdepth 1 -type d -exec basename {{}} \; \
+#         | xargs -P {threads} -I @ bash -c '
+#             set -euo pipefail
+#             sample=@
+#             bed={input.bed_dir}/$sample.bed
+#             fa={input.fa_dir}/$sample/"$sample"_genomic_no_lcl.fna.gz
+#             out={output.fa_dir}/"$sample"_genomic_no_lcl_arrays.fna.gz
 
-            if [ -s "$bed" ]; then
-                seqkit subseq --bed "$bed" "$fa" | gzip > "$out"
-            else
-                : | gzip > "$out"
-            fi
-        ' 2> {log}
-        """
+#             if [ -s "$bed" ]; then
+#                 seqkit subseq --bed "$bed" "$fa" | gzip > "$out"
+#             else
+#                 : | gzip > "$out"
+#             fi
+#         ' 2> {log}
+#         """
 
 
 
@@ -409,45 +410,45 @@ rule subset_array_fasta:
 #         """
 
 
-# Find spacer-spacer hits
-rule ropebwt3_build_array_idx:
-    input:
-        fa_dir = os.path.join(WORKDIR, "results/clean_arrays/fa_files")
-    output:
-        bwt_fmr = os.path.join(WORKDIR, "results/idx/arrays.fmr"),
-        bwt_fmd = os.path.join(WORKDIR, "results/idx/arrays.fmd"),
-        bwt_ssa = os.path.join(WORKDIR, "results/idx/arrays.fmd.ssa"),
-        bwt_len = os.path.join(WORKDIR, "results/idx/arrays.fmd.len.gz")
-    log:
-        "logs/idx/ropebwt3_arrays_idx.log"
-    threads: 30
-    shell:
-        """
-        set -euo pipefail
-        find {input.fa_dir} -name '*_no_lcl_arrays.fna.gz' -print0 | sort -z \
-          | xargs -0 zcat \
-          | ropebwt3 build -t{threads} -bo {output.bwt_fmr} - 2> {log}
-        ropebwt3 build -i {output.bwt_fmr} -do {output.bwt_fmd} 2>> {log}
-        ropebwt3 ssa -o {output.bwt_ssa} -s8 -t{threads} {output.bwt_fmd} 2>> {log}
-        find {input.fa_dir} -name '*_no_lcl_arrays.fna.gz' -print0 | sort -z \
-          | xargs -0 zcat \
-          | seqtk comp | cut -f1,2 | gzip > {output.bwt_len} 2>> {log}
-        """
+# # Find spacer-spacer hits
+# rule ropebwt3_build_array_idx:
+#     input:
+#         fa_dir = os.path.join(WORKDIR, "results/clean_arrays/fa_files")
+#     output:
+#         bwt_fmr = os.path.join(WORKDIR, "results/idx/arrays.fmr"),
+#         bwt_fmd = os.path.join(WORKDIR, "results/idx/arrays.fmd"),
+#         bwt_ssa = os.path.join(WORKDIR, "results/idx/arrays.fmd.ssa"),
+#         bwt_len = os.path.join(WORKDIR, "results/idx/arrays.fmd.len.gz")
+#     log:
+#         "logs/idx/ropebwt3_arrays_idx.log"
+#     threads: 30
+#     shell:
+#         """
+#         set -euo pipefail
+#         find {input.fa_dir} -name '*_no_lcl_arrays.fna.gz' -print0 | sort -z \
+#           | xargs -0 zcat \
+#           | ropebwt3 build -t{threads} -bo {output.bwt_fmr} - 2> {log}
+#         ropebwt3 build -i {output.bwt_fmr} -do {output.bwt_fmd} 2>> {log}
+#         ropebwt3 ssa -o {output.bwt_ssa} -s8 -t{threads} {output.bwt_fmd} 2>> {log}
+#         find {input.fa_dir} -name '*_no_lcl_arrays.fna.gz' -print0 | sort -z \
+#           | xargs -0 zcat \
+#           | seqtk comp | cut -f1,2 | gzip > {output.bwt_len} 2>> {log}
+#         """
 
-rule ropebwt3_array_search:
-    input:
-        bwt_fmd = os.path.join(WORKDIR, "results/idx/arrays.fmd"),
-        all_spacers = os.path.join(WORKDIR, "results/idx/all_spacers.fa")
-    output:
-        all_interactions = os.path.join(WORKDIR, "results/interactions/spacers2spacers_hits.paf")
-    params:
-        max_hits = 80000
-    log:
-        "logs/search/ropebwt3_search_arrays.log"
-    threads: 30
-    shell:
-        """
-        ropebwt3 sw -e -N100 -p{params.max_hits} -t{threads} -m0 -y1 \
-            {input.bwt_fmd} {input.all_spacers} \
-            > {output.all_interactions} 2>> {log}
-        """
+# rule ropebwt3_array_search:
+#     input:
+#         bwt_fmd = os.path.join(WORKDIR, "results/idx/arrays.fmd"),
+#         all_spacers = os.path.join(WORKDIR, "results/idx/all_spacers.fa")
+#     output:
+#         all_interactions = os.path.join(WORKDIR, "results/interactions/spacers2spacers_hits.paf")
+#     params:
+#         max_hits = 80000
+#     log:
+#         "logs/search/ropebwt3_search_arrays.log"
+#     threads: 30
+#     shell:
+#         """
+#         ropebwt3 sw -e -N100 -p{params.max_hits} -t{threads} -m0 -y1 \
+#             {input.bwt_fmd} {input.all_spacers} \
+#             > {output.all_interactions} 2>> {log}
+#         """
